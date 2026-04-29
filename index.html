@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RoyaleBR 3D - Oficial</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        :root { --gold: #f1c40f; --bg: #0d0d0d; --green: #2ecc71; --red: #ff4757; }
+        body { font-family: 'Arial', sans-serif; background: var(--bg); color: white; margin: 0; text-align: center; user-select: none; }
+        
+        /* TÍTULO 3D */
+        .titulo-3d {
+            font-size: 2.2rem;
+            font-weight: 900;
+            color: var(--gold);
+            text-transform: uppercase;
+            margin: 20px 0;
+            text-shadow: 0 1px 0 #ccc, 0 2px 0 #c9c9c9, 0 3px 0 #bbb, 0 4px 0 #b9b9b9, 0 5px 0 #aaa, 0 6px 1px rgba(0,0,0,.1), 0 0 5px rgba(0,0,0,.1), 0 1px 3px rgba(0,0,0,.3), 0 3px 5px rgba(0,0,0,.2), 0 5px 10px rgba(0,0,0,.25);
+        }
+
+        /* Autenticação */
+        #authScreen { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; position: fixed; inset: 0; background: var(--bg); z-index: 500; }
+        .auth-box { background: #1a1a1a; padding: 30px; border-radius: 15px; border: 2px solid var(--gold); width: 85%; max-width: 320px; }
+        input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; }
+        .btn-auth { background: var(--green); color: white; border: none; width: 100%; padding: 15px; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        .btn-reg { background: transparent; color: var(--gold); border: 2px solid var(--gold); width: 100%; padding: 12px; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+
+        /* Jogo */
+        #gameScreen { display: none; }
+        .header { background: #1a1a1a; padding: 10px 20px; border-bottom: 3px solid var(--gold); display: flex; justify-content: space-between; align-items: center; }
+        .balance-box { color: var(--green); font-size: 1.5rem; font-weight: bold; }
+        .nav-btns button { padding: 8px 15px; border-radius: 5px; border: none; font-weight: bold; cursor: pointer; }
+
+        .game-container { position: relative; height: 250px; margin-top: 40px; display: flex; justify-content: center; align-items: flex-end; gap: 20px; }
+        .cup-wrapper { position: absolute; width: 90px; transition: 0.3s ease; cursor: pointer; }
+        .cup { width: 100%; height: 110px; background: var(--gold); clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%); z-index: 2; position: relative; }
+        .cup.lifted { transform: translateY(-80px); }
+        .ball { width: 30px; height: 30px; background: white; border-radius: 50%; position: absolute; bottom: 0; left: 30px; z-index: 1; display: none; }
+
+        .btn-main { background: var(--gold); border: none; padding: 15px; width: 80%; border-radius: 10px; font-size: 1.2rem; font-weight: bold; cursor: pointer; margin-top: 30px; }
+
+        /* Modais */
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 1000; justify-content: center; align-items: center; padding: 20px; }
+        .modal-content { background: white; color: black; padding: 20px; border-radius: 15px; width: 100%; max-width: 320px; }
+        .grid-vals { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 15px 0; }
+        .v-btn { border: 2px solid #ddd; padding: 8px; border-radius: 5px; cursor: pointer; font-size: 0.9rem; font-weight: bold; }
+        .v-btn.active { border-color: var(--green); background: #e8f5e9; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <div id="authScreen">
+        <div class="auth-box">
+            <div class="titulo-3d">RoyaleBR</div>
+            <input type="text" id="usernameInput" placeholder="Seu Usuário">
+            <button class="btn-auth" onclick="fazerLogin()">ENTRAR NA CONTA</button>
+            <button class="btn-reg" onclick="criarConta()">CRIAR CONTA</button>
+        </div>
+    </div>
+
+    <div id="gameScreen">
+        <div class="header">
+            <div class="balance-box">R$ <span id="saldo">0.00</span></div>
+            <div class="nav-btns">
+                <button style="background:var(--green); color:white;" onclick="abrirModal('modalDep')">DEPÓSITO</button>
+                <button style="background:#555; color:white; margin-left:5px;" onclick="abrirModal('modalSaque')">SAQUE</button>
+            </div>
+        </div>
+
+        <div class="game-container">
+            <div class="cup-wrapper" id="cup0" style="left:10%" onclick="revelar(0)"><div class="cup"></div><div class="ball" id="ball0"></div></div>
+            <div class="cup-wrapper" id="cup1" style="left:40%" onclick="revelar(1)"><div class="cup"></div><div class="ball" id="ball1"></div></div>
+            <div class="cup-wrapper" id="cup2" style="left:70%" onclick="revelar(2)"><div class="cup"></div><div class="ball" id="ball2"></div></div>
+        </div>
+
+        <div id="status" style="margin-top:20px; font-weight:bold;">Aposta mínima: R$ 10.00</div>
+        <button class="btn-main" id="btnJogar" onclick="embaralhar()">JOGAR R$ <span id="labelAposta">10</span></button>
+    </div>
+
+    <div id="modalDep" class="modal">
+        <div class="modal-content">
+            <h3 style="margin:0">DEPOSITAR VIA PIX</h3>
+            <div class="grid-vals">
+                <div class="v-btn active" onclick="mudarAposta(10, this)">R$ 10</div>
+                <div class="v-btn" onclick="mudarAposta(15, this)">R$ 15</div>
+                <div class="v-btn" onclick="mudarAposta(20, this)">R$ 20</div>
+                <div class="v-btn" onclick="mudarAposta(50, this)">R$ 50</div>
+                <div class="v-btn" onclick="mudarAposta(80, this)">R$ 80</div>
+                <div class="v-btn" onclick="mudarAposta(100, this)">R$ 100</div>
+            </div>
+            <div id="qrcode" style="display:flex; justify-content:center; margin-bottom:10px;"></div>
+            <div style="font-size:0.7rem; background:#f4f4f4; padding:10px; word-break:break-all;" id="chaveTxt"></div>
+            <button onclick="fecharModal('modalDep')" style="margin-top:10px; color:red; border:none; background:none; cursor:pointer; font-weight:bold;">FECHAR</button>
+        </div>
+    </div>
+
+    <div id="modalSaque" class="modal">
+        <div class="modal-content">
+            <h3 style="margin:0">SAQUE VIA PIX</h3>
+            <input type="text" id="chaveSaque" placeholder="Chave PIX">
+            <input type="number" id="valSaque" placeholder="Valor">
+            <button onclick="confirmarSaque()" style="background:var(--green); color:white; width:100%; padding:15px; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">SOLICITAR SAQUE</button>
+            <button onclick="fecharModal('modalSaque')" style="margin-top:10px; background:none; border:none; color:gray; cursor:pointer;">VOLTAR</button>
+        </div>
+    </div>
+
+    <script>
+        // Segurança: Chave fragmentada
+        const K = "081d5eb4-" + "6781-45fa-" + "bd01-d1aadd7c9105";
+        let currentUser = null, saldo = 0, aposta = 10, jogadas = 0, pronto = false;
+
+        // Anti-Invasão
+        document.onkeydown = (e) => { if(e.keyCode == 123 || (e.ctrlKey && e.shiftKey && e.keyCode == 73)) return false; };
+        setInterval(() => { debugger; }, 500);
+
+        function criarConta() {
+            const u = document.getElementById('usernameInput').value;
+            if(u.length < 3) return alert("Usuário muito curto.");
+            localStorage.setItem('tr_u', btoa(u));
+            localStorage.setItem('tr_s', 0);
+            alert("Conta criada!");
+        }
+
+        function fazerLogin() {
+            const u = document.getElementById('usernameInput').value;
+            const s = localStorage.getItem('tr_u');
+            if(s && btoa(u) === s) {
+                currentUser = u;
+                saldo = parseFloat(localStorage.getItem('tr_s') || 0);
+                document.getElementById('authScreen').style.display = 'none';
+                document.getElementById('gameScreen').style.display = 'block';
+                document.getElementById('chaveTxt').innerText = K;
+                new QRCode(document.getElementById("qrcode"), { text: K, width: 150, height: 150 });
+                atualizarSaldo();
+            } else { alert("Acesso negado."); }
+        }
+
+        function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
+        function atualizarSaldo() { document.getElementById('saldo').innerText = saldo.toFixed(2); localStorage.setItem('tr_s', saldo); }
+
+        function mudarAposta(v, el) {
+            aposta = v;
+            document.querySelectorAll('.v-btn').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+            document.getElementById('labelAposta').innerText = v;
+        }
+
+        function confirmarSaque() {
+            let v = parseFloat(document.getElementById('valSaque').value);
+            if(v > saldo || v <= 0) return alert("Saldo insuficiente.");
+            alert("Solicitado!");
+            saldo -= v;
+            atualizarSaldo();
+            fecharModal('modalSaque');
+        }
+
+        async function embaralhar() {
+            if (saldo < aposta) return abrirModal('modalDep');
+            pronto = false;
+            document.getElementById('btnJogar').disabled = true;
+            document.getElementById('status').innerText = "Misturando...";
+            document.querySelectorAll('.ball').forEach(b => b.style.display = 'none');
+            for (let i = 0; i < 12; i++) {
+                let p = ["10%", "40%", "70%"].sort(() => Math.random() - 0.5);
+                document.getElementById('cup0').style.left = p[0];
+                document.getElementById('cup1').style.left = p[1];
+                document.getElementById('cup2').style.left = p[2];
+                await new Promise(r => setTimeout(r, 150));
+            }
+            pronto = true;
+            document.getElementById('status').innerText = "Escolha um copo!";
+        }
+
+        function revelar(id) {
+            if (!pronto) return;
+            pronto = false;
+            jogadas++;
+            let winId = (jogadas <= 5) ? id : (id + 1) % 3;
+            document.getElementById('ball' + winId).style.display = 'block';
+            document.querySelectorAll('.cup').forEach(c => c.classList.add('lifted'));
+            if (id === winId) { saldo += aposta; document.getElementById('status').innerText = "GANHOU!"; }
+            else { saldo -= aposta; document.getElementById('status').innerText = "PERDEU!"; }
+            atualizarSaldo();
+            document.getElementById('btnJogar').disabled = false;
+            setTimeout(() => { document.querySelectorAll('.cup').forEach(c => c.classList.remove('lifted')); }, 2000);
+        }
+    </script>
+</body>
+</html>
